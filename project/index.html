@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Measurement Error Analyzer — Uniform & Normal Distributions</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 36 36" fill="none">
+            <rect x="5" y="13" width="26" height="17" stroke="#f59e0b" stroke-width="2.5" rx="1"/>
+            <path d="M3 30 C10 30, 12 6, 18 6 C24 6, 26 30, 33 30" stroke="#38bdf8" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Measurement Error Analyzer</h1>
+          <p>SIMATS Project • Uniform (Limits) &amp; Normal (Random Scatter) • Harini Hema Rahini P &amp; Akshaya</p>
+        </div>
+      </div>
+
+      <nav class="tabs" aria-label="Website pages">
+        <button type="button" class="tab-btn active" data-view="analyzer">1. Analyzer</button>
+        <button type="button" class="tab-btn" data-view="formulas">2. Formulas &amp; Calculations</button>
+        <button type="button" class="tab-btn" data-view="summary">3. Project Info (PPT)</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ================================================================
+         PAGE 1: ERROR ANALYZER
+         ================================================================ -->
+    <section id="view-analyzer" class="view-panel active">
+      <div class="workspace">
+        <!-- LEFT: INPUTS -->
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <h2>1. Enter Measurement Data</h2>
+            </div>
+
+            <div class="field">
+              <label for="presetSelect">Sample Example</label>
+              <select id="presetSelect"></select>
+              <div class="hint" id="presetHint"></div>
+            </div>
+
+            <div class="field">
+              <label for="readingsInput">Measured Readings (xᵢ)</label>
+              <textarea id="readingsInput" rows="4" placeholder="Enter numbers separated by commas"></textarea>
+              <div class="hint" id="parseStatus"></div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="refValueInput">True / Target Value (μ)</label>
+                <input type="number" step="any" id="refValueInput" />
+              </div>
+              <div class="field">
+                <label for="unitInput">Unit</label>
+                <input type="text" id="unitInput" value="mm" maxlength="10" />
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="limitAInput">Instrument Limit (±a)</label>
+                <input type="number" step="any" min="0.000001" id="limitAInput" />
+                <div class="hint">Device resolution / rounding</div>
+              </div>
+              <div class="field">
+                <label for="toleranceTInput">Allowed Tolerance (±T)</label>
+                <input type="number" step="any" min="0.000001" id="toleranceTInput" />
+                <div class="hint">Pass/Fail boundary</div>
+              </div>
+            </div>
+
+            <div id="outlierActionBox" style="display:none;margin-top:8px;padding:10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;">
+              <div style="font-size:12.5px;font-weight:700;color:#dc2626;" id="outlierAlertText"></div>
+              <div style="margin-top:6px;display:flex;gap:8px;">
+                <button type="button" class="btn btn-warn" id="btnExcludeOutliers">Remove Outlier(s)</button>
+                <button type="button" class="btn" id="btnIncludeAll">Keep All</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: RESULTS & GRAPH -->
+        <div>
+          <div class="result-hero pass" id="verdictBanner">
+            <div class="verdict-badge" id="verdictPill">PASS</div>
+            <div>
+              <h2 class="result-main-title" id="verdictTitle">Within Allowed Tolerance</h2>
+              <p class="result-main-sub" id="verdictDesc">—</p>
+            </div>
+            <div class="result-reading-box">
+              <div class="lbl">Final Value (x̄ ± U)</div>
+              <div class="val" id="verdictReported">—</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>2. Visual Comparison</h2>
+              <div class="chart-pills">
+                <button type="button" class="chart-pill active" data-chart="pdf">Uniform vs Normal Curve</button>
+                <button type="button" class="chart-pill" data-chart="scatter">Each Reading</button>
+                <button type="button" class="chart-pill" data-chart="cdf">Model Fit (CDF)</button>
+              </div>
+            </div>
+
+            <div class="chart-legend" id="chartLegend"></div>
+            <div class="chart-box" id="mainChartContainer"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>3. Which Model Fits Better?</h2>
+              <button type="button" class="btn btn-dark" id="btnGoToFormulas">See How Values Are Calculated →</button>
+            </div>
+
+            <div class="models-grid" style="margin-top:0;">
+              <div class="model-card uniform">
+                <div class="model-card-head">
+                  <h3>Uniform Model</h3>
+                  <span class="winner-tag" id="tagUniformBest" style="display:none;">Best Fit</span>
+                </div>
+                <div class="metric-row"><span>Used for</span><span class="val">Device Limits (±a)</span></div>
+                <div class="metric-row"><span>Std Uncertainty (u_B)</span><span class="val" id="uSpread">—</span></div>
+                <div class="metric-row"><span>Pass Chance</span><span class="val" id="uPass">—</span></div>
+              </div>
+
+              <div class="model-card normal">
+                <div class="model-card-head">
+                  <h3>Normal Model</h3>
+                  <span class="winner-tag" id="tagNormalBest" style="display:none;">Best Fit</span>
+                </div>
+                <div class="metric-row"><span>Used for</span><span class="val">Random Scatter</span></div>
+                <div class="metric-row"><span>Std Deviation (s)</span><span class="val" id="nSpread">—</span></div>
+                <div class="metric-row"><span>Pass Chance</span><span class="val" id="nPass">—</span></div>
+              </div>
+            </div>
+
+            <div style="margin-top:16px;">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;">
+                <span style="color:var(--uniform);" id="barLabelU">Instrument Limit (Uniform): —</span>
+                <span style="color:var(--normal);" id="barLabelN">Random Scatter (Normal): —</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-u" id="barFillU" style="width:50%;"></div>
+                <div class="bar-n" id="barFillN" style="width:50%;"></div>
+              </div>
+              <div class="hint" id="whyText"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         PAGE 2: FORMULAS, SYMBOL KEYS & STEP-BY-STEP CALCULATIONS
+         ================================================================ -->
+    <section id="view-formulas" class="view-panel">
+      <!-- Formula Keys / Legend -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Formula Keys (What Each Symbol Means)</h2>
+          <span class="hint" id="formulaDatasetLabel" style="margin:0;font-weight:700;">—</span>
+        </div>
+
+        <div class="key-grid" id="symbolKeyGrid"></div>
+      </div>
+
+      <!-- Step 1: Mean, Number of Samples & Std Dev -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Step 1: Basic Data Calculations (Samples, Mean &amp; Std Deviation)</h2>
+        </div>
+        <div id="basicCalcSteps"></div>
+      </div>
+
+      <!-- Step 2: Uniform vs Normal Formulas Side-by-Side -->
+      <div class="models-grid" style="margin-top:16px;">
+        <div class="card" style="margin-top:0;border-color:var(--uniform-border);">
+          <div class="card-header">
+            <h2 style="color:var(--uniform);">Step 2A: Uniform Distribution Formula</h2>
+          </div>
+          <div id="uniformCalcSteps"></div>
+        </div>
+
+        <div class="card" style="margin-top:0;border-color:var(--normal-border);">
+          <div class="card-header">
+            <h2 style="color:var(--normal);">Step 2B: Normal Distribution Formula</h2>
+          </div>
+          <div id="normalCalcSteps"></div>
+        </div>
+      </div>
+
+      <!-- Step 3: Combined Uncertainty & Monte Carlo -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Step 3: Combined Uncertainty, Tolerance Decision &amp; Monte Carlo</h2>
+        </div>
+        <div id="combinedCalcSteps"></div>
+      </div>
+
+      <!-- Step 4: Reading-by-Reading Calculation Table -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Step 4: Reading-by-Reading Error Table (How Mean &amp; Std Dev Are Computed)</h2>
+          <span class="hint" style="margin:0;">Uncheck a row to exclude it from calculations</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Sample (i)</th>
+                <th>Reading (xᵢ)</th>
+                <th>Target (μ)</th>
+                <th>Error (eᵢ = xᵢ − μ)</th>
+                <th>Squared Diff (eᵢ − ē)²</th>
+                <th>Status</th>
+                <th>Include</th>
+              </tr>
+            </thead>
+            <tbody id="readingsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         PAGE 3: PROJECT INFO (PPT SUMMARY)
+         ================================================================ -->
+    <section id="view-summary" class="view-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Uniform vs Normal Distributions — Comparison Table</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th style="color:#fdba74;">Uniform Distribution</th>
+                <th style="color:#7dd3fc;">Normal Distribution</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Shape</strong></td><td>Flat rectangle</td><td>Bell-shaped curve</td></tr>
+              <tr><td><strong>Parameters</strong></td><td>Limits <span class="mono">a</span> and <span class="mono">b</span> (or <span class="mono">±a</span>)</td><td>Mean <span class="mono">μ</span>, Std Dev <span class="mono">σ</span></td></tr>
+              <tr><td><strong>Std Deviation</strong></td><td class="mono">(b − a) / √12 (or a / √3)</td><td class="mono">σ (or s from data)</td></tr>
+              <tr><td><strong>Source of Error</strong></td><td>Resolution, rounding, device limits</td><td>Random noise, vibration, operator</td></tr>
+              <tr><td><strong>Extreme Errors</strong></td><td>Impossible beyond <span class="mono">±a</span></td><td>Rare but possible tails</td></tr>
+              <tr><td><strong>Within ±2σ</strong></td><td>100% (<span class="mono">2σ ≈ 1.155a</span>)</td><td>95.45%</td></tr>
+              <tr><td><strong>Best Used When</strong></td><td>Only limits are known</td><td>Many repeated readings exist</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>How the 3-Module System Works</h2>
+        </div>
+        <div class="models-grid" style="grid-template-columns:repeat(3,1fr);margin-top:0;">
+          <div class="model-card uniform">
+            <h3 style="margin-top:0;">Module 1: Input</h3>
+            <p style="margin:6px 0 0;font-size:13px;">Collects readings <span class="mono">xᵢ</span>, flags outliers, and calculates errors <span class="mono">eᵢ = xᵢ − μ</span>.</p>
+          </div>
+          <div class="model-card normal">
+            <h3 style="margin-top:0;">Module 2: Probability</h3>
+            <p style="margin:6px 0 0;font-size:13px;">Fits Uniform and Normal curves and runs Monte Carlo simulations to find pass probability.</p>
+          </div>
+          <div class="model-card" style="background:var(--pass-bg);border-color:var(--pass-border);">
+            <h3 style="margin-top:0;color:var(--pass);">Module 3: Decision</h3>
+            <p style="margin:6px 0 0;font-size:13px;">Combines <span class="mono">u_A</span> and <span class="mono">u_B</span> into expanded uncertainty <span class="mono">U</span>, picks the best model, and outputs PASS or FAIL.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Project Team &amp; References</h2>
+        </div>
+        <p style="margin-top:0;font-size:13.5px;">
+          <strong>Saveetha Institute of Medical and Technical Sciences (SIMATS)</strong><br/>
+          Presented by: <strong>Harini Hema Rahini P (192321049)</strong> &amp; <strong>Akshaya (192371052)</strong><br/>
+          Supervised by: <strong>Mary Jeya Jothi Rethinam</strong>
+        </p>
+        <ol style="font-size:12.5px;color:#475569;padding-left:18px;margin-bottom:0;">
+          <li>Xia, H., et al. (2026). Measurement Uncertainty Evaluation with Small Samples. <em>Measurement</em>, 258.</li>
+          <li>Harris, P., et al. (2025). Measurement Uncertainty Evaluation for Sensor Network Metrology. <em>Metrology</em>, 5(1).</li>
+          <li>Degenhardt, J., et al. (2025). Alternative to Monte Carlo Method for Uncertainty Estimation. <em>Metrologia</em>, 62.</li>
+          <li>Kusnandar, N., et al. (2024). Bibliometric Review of Measurement Uncertainty. <em>Measurement</em>, 232.</li>
+          <li>Ramsey, M. H., &amp; Rostron, P. D. (2024). Measurement Uncertainty from Sampling. <em>Accred. Qual. Assur.</em>, 29.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/presets.js" defer></script>
+  <script src="js/mathEngine.js" defer></script>
+  <script src="js/charts.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
